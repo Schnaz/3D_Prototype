@@ -9,7 +9,18 @@
 <!-- WebGL will draw HERE-->
 <canvas id="Canvas" width="640" height="640"></canvas>
 <br>
-<div>
+<div style="background-color: #222222;">
+<img id="hp1" src="heartfull.png" style="image-rendering: pixelated; width: 32px; height: 32px;"> <img id="hp2" src="heartfull.png" style="image-rendering: pixelated; width: 32px; height: 32px;"> <img id="hp3" src="heartfull.png" style="image-rendering: pixelated; width: 32px; height: 32px;">
+</div>
+<div style="background-color: lightgray;">
+<label for="tileSlider">Tile Picker:</label>
+<input type="range" id="tileSlider" min="0" max="15" step="1" value="0" oninput="tileSelect.value=this.value">
+<output id="tileSelect" for="tileSlider">0</output> <br>
+<button onclick="room.save(savefilename.value + '.txt'); alert(savefilename.value + '.txt' + ' saved?');">save</button> 
+<input id="savefilename"> 
+<button onclick="let arr = room.load(savefilename.value + '.txt').then(result => {console.log(`${result[0]} _ ${result[1]} _ ${result[2]} _ ${result[3]} _ `);});">load</button><br>
+</div>
+<div  style="background-color: lightslategray;">
 Use a Controller or WASD + Arrow Keys + Space <br>
 
 <output id="angle"> 60 </output> <br>

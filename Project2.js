@@ -23,6 +23,17 @@ function gamepad() {
 			`Left Stick:  X = ${gp.axes[0].toFixed(2)}, Y = ${gp.axes[1].toFixed(2)}\n` +
 			`Right Stick: X = ${gp.axes[2].toFixed(2)}, Y = ${gp.axes[3].toFixed(2)}`;
 		jp = gp.buttons[0].value;
+		let oldbk = bk;
+		bk = gp.buttons[1].value;
+		yk = gp.buttons[2].value;
+		xk = gp.buttons[3].value;
+		if (bk&&!oldbk) {k4=true;}
+		let oldshlb = shlb;
+		let oldshrb = shrb;
+		shlb = gp.buttons[4].value;
+		shrb = gp.buttons[5].value;
+		if (shlb&&!oldshlb&&tileSelect.value>0) {tileSelect.value-=1; tileSlider.value=tileSelect.value}
+		if (shrb&&!oldshrb&&tileSelect.value<15) {tileSelect.value=1+Number(tileSelect.value); tileSlider.value=tileSelect.value}
 	}
 }
 // Degree Sine/Cosine functions (not used in this project)
@@ -192,19 +203,28 @@ function createProj(fovy, aspect, near, far) {
     ]);
 }
 
-//Lab 3 variables
-
 //sfx
 const sndBwup = new Audio('bwup.mp3');
+const sndBaum = new Audio('bawm.mp3');
+const sndVvv = new Audio('vvv.mp3');
 const sndFloof = new Audio('floof.mp3');
 const sndFwip = new Audio('fwip.wav');
 const sndPaff = new Audio('paff.mp3');
+
+//counting
+var membi = 0;
+const M_MAX = 128;
 
 //WASD
 var mx = 0;
 var my = 0;
 
+var shlb = 0;
+var shrb = 0;
 var jp = 0;
+var bk = 0;
+var yk = 0;
+var xk = 0;
 
 var scroll = 4;
 
@@ -314,7 +334,8 @@ const vSourceI = `#version 300 es
     gl_Position = proj * view * matrix * vec4(pos, 1.0);
 
 	vec3 viewNormal = normalize(mat3(view * matrix) * norm);
-	float a = max(viewNormal.z, 0.0);
+	float dis = length(gl_Position.xyz);
+	float a = max(viewNormal.z, 0.0) * max(1.0-(dis*dis)/200.0,0.0);;
 	float l = mix(0.15, 1.0, a);
 	inColor = vec4(l * color.x, l * color.y, l * color.z, 1.0);
 	//	outTexCoord = inTexCoord;
@@ -387,18 +408,21 @@ gl.attachShader(program2, vShaderB);
 gl.attachShader(program2, fShaderB);
 gl.linkProgram(program2);
 
-objs=[[]]; //call length to get the number of objects to draw for an instance
+parts=[new Array(M_MAX)]; //call length to get the number of objects to draw for an instance
+// separate list (and shader) for each instance type. [member, particle, brick]
+
 class Room {
 	constructor(xw, yw, zw, links = [0, 0, 0, 0, 0, 0]) {
 		this.xw=xw;
 		this.yw=yw;
 		this.zw=zw;
-		this.data = new Int8Array(xw * yw * zw);
+		this.data = new Uint8Array(xw * yw * zw);
+		this.roomlist=links
 		for(let xi=0; xi<xw; xi++) {
 			for(let yi=0; yi<xw; yi++) {
 				for(let zi=0; zi<xw; zi++) {
 					if(xi==0||xi==(xw-1)||yi==0||yi==(yw-1)||zi==0||zi==(zw-1)) {
-						this.data[xi + yi*xw + zi*xw*yw] = 1;
+						this.data[xi + yi*xw + zi*xw*yw] = 3;
 					}
 				}
 			}
@@ -415,6 +439,7 @@ class Room {
 		this.elems=new Uint16Array(xw*yw*zw*6);
 		this.count=0;
 		this.materialize(1);
+		this.load('r111.txt');
 	}
 	setVerts(x, y, z, nx, ny, nz, tx, ty, vi) {
 		let w=0.002;
@@ -447,12 +472,14 @@ class Room {
 		this.data[x+y*this.xw+z*this.xw*this.yw] = i;
 	}
 	materialize(skip=0) {
+		this.verts.fill(0);
+		this.elems.fill(0);
 		this.count=0;
 		let ii=0;
 		for(let xi=0; xi<this.xw; xi++) {
 			for(let yi=0; yi<this.yw; yi++) {
 				for(let zi=0; zi<this.zw; zi++) {
-					let ti=13-this.data[xi+yi*this.xw+zi*this.xw*this.yw];
+					let ti=15-this.data[xi+yi*this.xw+zi*this.xw*this.yw];
 					let ty=(Math.trunc(ti/4))/4;
 					let tx=(ti%4)/4;
 					if(xi!=0) if(this.data[xi + yi*this.xw + zi*this.xw*this.yw]!=0&&this.data[(xi-1) + yi*this.xw + zi*this.xw*this.yw]==0) {
@@ -532,9 +559,93 @@ class Room {
 			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, room.elems, gl.DYNAMIC_DRAW);
 		}
 	}
+	save(filename) {
+		alert('saving ' + filename);
+		let entposlist=0;
+		let roomlist=['room011.txt','room211.txt',0,0,0,0];
+		let arr = [
+			this.xw,//width
+			this.yw,//height
+			this.zw,//length
+			Array.from(this.data, b => b.toString(16)).join(''),
+			entposlist,
+			roomlist
+		]
+		const textContent = JSON.stringify(arr); // Pretty-printed JSON
+		const blob = new Blob([textContent], { type: 'text/plain' });
+		const url = URL.createObjectURL(blob);
+
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = filename;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
+	async load(filename) {
+		try {
+
+			const response = await fetch(filename);
+			if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
+
+			const text = await response.text();
+			const arr = JSON.parse(text);
+
+			arr[3] = Uint8Array.from(arr[3], char => parseInt(char, 16));
+			console.log(arr);
+			this.data = arr[3];
+			this.roomlist = arr[5];
+			this.materialize();
+			removallist = objs.slice(1);
+			for (const obj of arr[4]) {
+				switch(obj[0]) {
+					case 'eye':
+						new Eye(obj[1],obj[2],obj[3]);
+					break;
+					case 'turret':
+					break;
+					case 'biter':
+					break;
+					case 'spikeye':
+					break;
+
+				}
+			}
+			return arr;
+		}	 
+		catch (err) {alert('no file found:' + err);}
+	}
+}
+class Bullet {
+	constructor(x, y, z, yaw, pitch, spd, life = 60, grav = 0, fri = false) {
+		sndVvv.currentTime = 0;
+		sndVvv.play();
+		this.x = x; this.y=y; this.z=z;
+		this.yaw=yaw; this.pitch=pitch;
+		this.spd=spd; this.life=life; this.grav=grav;
+		this.fri = fri;
+		this.memb = new Member(rotMat(this.x, this.y, this.z, 90+pitch, -yaw, 0, 'zxy'), new Float32Array([0.05, 0.05, 0.05, 0.1, 0.1, 0.1, -0.2, -0.2, 0.5]), new Float32Array([1.0,0.0,0.0]));
+		this.index=objs.length;
+		objs.push(this);
+	}
+	step() {
+		let xi = -Math.dsin(this.yaw)*Math.dcos(this.pitch)*this.spd, yi = -Math.dsin(this.pitch)*this.spd, zi = -Math.dcos(this.yaw)*Math.dcos(this.pitch)*this.spd;
+		this.x+=xi;
+		this.y+=yi;
+		this.z+=zi;
+		this.life--;
+		this.memb.mat = rotMat(this.x, this.y, this.z, 90+this.pitch, -this.yaw, 0, 'zxy');
+		let datax=Math.trunc(this.x+room.xw/2), datay=Math.trunc(this.y+room.yw/2), dataz=Math.trunc(this.z+room.zw/2);
+		if (room.data[datax + datay*room.xw + dataz*room.xw*room.yw]!=0||this.life<=0||datax==-1||datax==16||datay==-1||datay==16||dataz==-1||dataz==16) {removallist.push(this);}
+		
+	}
+	destroy() {//note this is not to be run within step (instead add to removal list which calls this safely)
+		this.memb.destroy();
+		objs.splice(objs.indexOf(this),1)
+	}
 }
 class Member {
 	constructor(mat = createMat(0,0,0,1,1,1,0,0), shp = new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0]), col = new Float32Array([1, 1, 1]), child=[], type=0) {
+		this.parent=0;
 		this.stip=0;
 		this.mat=mat;
 		this.base=new Float32Array(mat);
@@ -545,9 +656,15 @@ class Member {
 		this.col=col;
 		this.tws=new Float32Array([0.0]);
 		this.child=child;
+		for(const ci in child) child[ci].parent=this;
 		this.type=type;
-		this.index=objs.length-1;
-		objs[0].push(this);
+		let count=0;
+		for (var mi of parts[0]) {
+			if (mi==undefined) {this.index=count; parts[0][count]=this; break;}
+			this.index=mi;
+			count++;
+		}
+		if (count==M_MAX) {alert('no more space!');}
 		shpDat.set(shp, this.index*9);
 		//gl.bindBuffer(gl.ARRAY_BUFFER, sb);
 		//gl.bufferSubData(gl.ARRAY_BUFFER, this.index*4*9, shp);
@@ -565,9 +682,21 @@ class Member {
 		//gl.bindBuffer(gl.ARRAY_BUFFER, sb);
 		//gl.bufferSubData(gl.ARRAY_BUFFER, this.index*4*16, this.mat);
 	}
+	destroy() {
+		alert('shabing');
+		gl.useProgram(program);
+		matDat.set(new Float32Array(16), this.index*16);
+		shpDat.set(new Float32Array(9), this.index*9);
+		colDat.set(new Float32Array(3), this.index*3);
+		twsDat.set(new Float32Array(1), this.index);
+		parts[0][this.index]=undefined;
+		for (const ch of this.child) {ch.destroy()}
+	}
 }
 class Player {
 	constructor(x, y, z) {
+		this.atk_cool=0;
+		this.ow_cool=0;
 		this.jumpmeter;
 		this.flip=0;
 		this.lastvm=0;
@@ -635,7 +764,7 @@ class Player {
 		if (sp>100) {norm=getnormal(this.vx,this.vy,this.vz); this.vx=norm[0]; this.vy=norm[1]; this.vz=norm[2];}
 
 		if (this.jumpmeter<=0) this.vy += 0.01 - this.canjump*jp*0.16;
-		if (this.canjump&&jp) {this.canjump=false; sndFwip.play(); this.jumpmeter=10;}
+		if (this.canjump&&jp) {this.canjump=false; this.count=this.count%360; sndFwip.play(); this.jumpmeter=10;}
 		if (jp) this.jumpmeter-=1;
 		else this.jumpmeter=0;
 
@@ -706,8 +835,31 @@ class Player {
 		//this.lrarm.rot=speed*(45+rot1*2/3);
 		//this.llarm.rot=speed*(45-rot1*2/3);
 		if (k1) {alert(`${this.x} ${this.y} ${this.z}`); k1=0;}
-		if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),4); room.materialize(); k2=false;}
+		if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),tileSelect.value); room.materialize(); k2=false;}
+		if (k3) {new Member(rotMat(this.x, this.y-0.5, this.z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0])); k3=0;}
+		if (k4) {this.raycast(); k4=0;}
+		if (xk&&!this.atk_cool) {new Bullet(this.x, this.y-0.75, this.z, xa, ya, 0.25, 240, 0, true); this.atk_cool=15;}
 		this.speed = -Math.hypot(this.vx,this.vz)*10;
+
+		if (this.atk_cool) this.atk_cool--;
+		if (this.ow_cool) this.ow_cool--;
+	}
+	raycast(type = 0) {
+		let inc=0.1;
+		let count=0;
+		let x=this.x, y=this.y-1.0, z=this.z, xi = -Math.dsin(xa)*Math.dcos(ya)*inc, yi = -Math.dsin(ya)*inc, zi = -Math.dcos(xa)*Math.dcos(ya)*inc;
+		while(count++<1000&&room.data[Math.trunc(x+room.xw/2) + Math.trunc(y+room.yw/2)*room.xw + Math.trunc(z+room.zw/2)*room.xw*room.yw]==0) {
+			x+=xi; y+=yi; z+=zi;
+		}
+		if (tileSelect.value>0) {
+			while(room.data[Math.trunc(x+room.xw/2) + Math.trunc(y+room.yw/2)*room.xw + Math.trunc(z+room.zw/2)*room.xw*room.yw]!=0) {
+				x-=xi; y-=yi; z-=zi;
+		}}
+		//new Member(rotMat(x, y, z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0]));
+		room.addBlock(Math.trunc(x+room.xw/2),Math.trunc(y+room.yw/2),Math.trunc(z+room.zw/2),tileSelect.value); room.materialize();
+
+
+
 	}
 	check(x, y, z) {
 		let rx=x+room.xw/2;
@@ -753,10 +905,28 @@ class Player {
 				if (room.data[dx+(dy-1+2*sy)*room.xw+(dz-1+2*sz)*room.xw*room.zw]) {this.getTanVel(0,0.5-fy,0.5-fz);}
 			}
 		}
+		// &&dz!=0&&dz!=room.xw-1
+		//
 		if (zc) {
+			if (dz==0&&fz<0.25) {
+				if (room.roomlist[4]!=0) room.load(room.roomlist[4]);
+				this.z+=room.zw-1.0; return(true);
+			}
+			if (dz==room.xw-1&&fz>0.75) {
+				if (room.roomlist[5]!=0) room.load(room.roomlist[5]);
+				this.z-=room.zw-1.0; return(true);
+			}
 			if (room.data[dx+dy*room.xw+(dz-1+2*sz)*room.xw*room.zw]) {this.vz=0; this.z=dz-room.zw/2+0.25+0.50*sz;}
 		}
 		if (xc) {
+			if (dx==0&&fx<0.25) {
+				if (room.roomlist[0]!=0) room.load(room.roomlist[0]);
+				this.x+=room.xw-1.0; return(true);
+			}
+			if (dx==room.xw-1&&fx>0.75) {
+				if (room.roomlist[1]!=0) room.load(room.roomlist[1]);
+				this.x-=room.xw-1.0; return(true);
+			}
 			if (room.data[(dx-1+2*sx)+dy*room.xw+dz*room.xw*room.zw]) {this.vx=0; this.x=dx-room.xw/2+0.25+0.50*sx;}
 			//Check edge (xz)
 			if (zc&&Math.hypot(rdx,rdz)<0.25) {
@@ -765,14 +935,15 @@ class Player {
 		}
 
 		if (room.data[dx+dy*room.xw+dz*room.xw*room.zw]) {return false;}
-		let eyes = [eye1,eye2,eye3,eye4]
+		/*let eyes = [eye1,eye2,eye3,eye4]
 		let xsn = (Math.sign(this.x)>0)*1;
 		let ysn = (Math.sign(this.z)>0)*2;
 		let nx=this.x-eyes[xsn+ysn].x;
 		let ny=this.y-eyes[xsn+ysn].y;
 		let nz=this.z-eyes[xsn+ysn].z;
-		if (k3) {alert(`${xsn} | ${ysn}`);}
+		//if (k3) {alert(`${xsn} | ${ysn}`);}
 		if (Math.hypot(nx,ny-0.25,nz)<1.25||Math.hypot(nx,ny-0.75,nz)<1.25) {let norm=getnormal(nx,ny,nz); this.getTanVel(nx,ny,nz); this.vx=norm[0]/5+this.vx; this.vy=norm[1]/5-jp*0.1+this.vy; this.vz=norm[2]/5+this.vz; if (this.canjump) ret=false; sndBwup.play();}
+		*/
 		return ret;
 	}
 	getTanVel(nx,ny,nz) {
@@ -785,6 +956,8 @@ class Player {
 }
 class Eye {
 	constructor(x, y, z) {
+		this.ow_cool=0;
+		this.bp_cool=0;
 		this.x=x;
 		this.y=y;
 		this.z=z;
@@ -793,50 +966,37 @@ class Eye {
 		let white=new Float32Array([1.0,1.0,1.0]);
 		let green=new Float32Array([0.0,1.0,0.0]);
 		let black=new Float32Array([0.0,0.0,0.0]);
-				this.pupil=new Member(matTrans(0.25,-0.1,0), new Float32Array([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -1, 1, 0.2]), black);
-			this.iris=new Member(matTrans(0.3,0,0), new Float32Array([0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0, 0, 0]), green, [this.pupil]);
+				this.pupil=new Member(matTrans(0.275,-0.1,0), new Float32Array([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, -1, 1, 0.2]), black);
+			this.iris=new Member(matTrans(0.325,0,0), new Float32Array([0.75, 0.75, 0.75, 0.75, 0.75, 0.75, 0, 0, 0]), green, [this.pupil]);
 		this.ball=new Member(matTrans(x,y,z), new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0]), white, [this.iris]);
 		this.ball.mult();
+		this.index=objs.length;
+		objs.push(this);
 	}
 	step() {
 		let run=Math.hypot(player.x-this.x,player.z-this.z);
 		let rize=this.y-player.y+0.5;
 		this.ball.mat=rotMat(this.x,this.y,this.z,0,90-Math.atan2(player.x-this.x,player.z-this.z)/(Math.PI/180),Math.atan2(rize,run)/(Math.PI/180),'zxy');
 		this.ball.mult();
-	}
-}
-class PhyObj {
-	constructor(x, y, a, vx, vy, va, type, col) {
-		this.x=x;
-		this.y=y;
-		this.a=a;
-		this.vx=vx;
-		this.vy=vy;
-		this.va=va;
-		this.type=type;//types: Ship=0, bullet=1, blast=2, tri=3, quad=4, pent=5, hex=6, sept=7, oct=8
-		this.col=col;
-		this.time=0;
-		objs[type].push(this);
-	}
-	step() {
-		this.time *= 0.001; // seconds
 
-		this.x+=this.vx*0.003125;
-		this.y+=this.vy*0.003125;
-		this.a-=this.va*0.05;
-
+		let nx=player.x-this.x;
+		let ny=player.y-0.5-this.y;
+		let nz=player.z-this.z;
+		//if (k3) {alert(`${xsn} | ${ysn}`);}
+		if ((Math.hypot(nx,ny+0.25,nz)<1.25||Math.hypot(nx,ny-0.25,nz)<1.25)&&!this.bp_cool) {let norm=getnormal(nx,ny,nz); player.getTanVel(nx,ny,nz); player.vx=norm[0]/5+player.vx; player.vy=norm[1]/5-jp*0.1+player.vy; player.vz=norm[2]/5+player.vz; sndBwup.play(); this.bp_cool=15;};
+		for (let obj of objs) {
+			if (obj instanceof Bullet && Math.hypot(obj.x-this.x,obj.y-this.y,obj.z-this.z)<1.00 && !this.ow_cool) {
+				this.ow_cool=15; sndBaum.currentTime = 0; sndBaum.play(); removallist.push(obj);
+			}
+		} 
+		this.ball.col=new Float32Array([1.0, 1.0-this.ow_cool/7.5, 1.0-this.ow_cool/7.5])
+		if (this.bp_cool) this.bp_cool--;
+		if (this.ow_cool) this.ow_cool--;
+		
 	}
-	delete() {
-		objs[this.type].splice(objs[this.type].indexOf(this), 1);
-	}
-}
-class Ship extends PhyObj {
-	constructor(x, y) {
-		super(x, y, 0, 0, 0, 0, 0, [0.0, 1.0, 1.0, 1.0]);
-		this.s=0.3;
-		this.cool=0;
-	}
-	step() {
+	destroy() {//note this is not to be run within step (instead add to removal list which calls this safely)
+		this.ball.destroy();
+		objs.splice(objs.indexOf(this),1)
 	}
 }
 
@@ -937,7 +1097,7 @@ const norLoc2 = gl.getAttribLocation(program2, "norm");
 
 //alert(`pos: ${posLoc2} view: ${viewLoc2} proj ${projLoc2} tex ${texLoc2} nor ${norLoc2}`);
 
-const iMax = 32;
+const iMax = M_MAX;
 
 const matDat = new Float32Array(iMax * 16);//FIXME
 const mb = gl.createBuffer();
@@ -958,11 +1118,10 @@ const vao = [];
 const pb = [];
 const ib = [];
 
+//instances starthere
 var player = new Player(0, 0, 0);
-var eye1 = new Eye(-6,6,-6);
-var eye2 = new Eye(6,6,-6);
-var eye3 = new Eye(-6,6,6);
-var eye4 = new Eye(6,6,6);
+var objs = [player];
+var removallist = [];
 
 //batch stuff
 const vaob = gl.createVertexArray();
@@ -1012,7 +1171,7 @@ var room = new Room(16,16,16);
     	render();
 	};
 //
-for (i of objs.keys()) {
+for (i of parts.keys()) {
 // Create & bind vertex array object
 vao.push(gl.createVertexArray());
 gl.bindVertexArray(vao[i]);
@@ -1079,40 +1238,6 @@ gl.vertexAttribDivisor(twsLoc, 1);
 
 }
 
-
-//var player = new Ship(0, 0);
-
-/*
-var mshp = new Float32Array([0.22, 0.22, 0.22, 0.25, 0.25, 0.25, -0.2, 0.2, 1	])
-
-var memb = new Member(
-	createMat(0, 0, 0, 1, 1, 1, 0, 0),
-	mshp,
-	[
-		new Member(
-			createMat(0, 1, 0, 1, 1, 1, 0, 0),
-			mshp,
-//			[
-//				new Member(
-//					createMat(0, 1, 0, 1, 1, 1, 0, 0),
-//					mshp
-				)
-//			])
-	]
-);
-*/
-
-//alert(test.data);
-
-//alert(objs[0][0].mat);
-//alert(objs[0][0].shp);
-
-//memb.mult()
-//alert(memb.mat);
-//alert(memb.child[0].mat);
-
-//var player2 = new Ship(0.5, 0.5);
-
 gl.useProgram(program);
 
 var m1a = 0;
@@ -1120,11 +1245,9 @@ var m2a = 0;
 //Rendering function
 
 function render(time) {
-	player.step();
-	eye1.step();
-	eye2.step();
-	eye3.step();
-	eye4.step();
+	for(let obj of objs) {obj.step();}
+	for(let obj of removallist) {obj.destroy();}
+	removallist=[];
 	gamepad();
 	xa+=ax;
 	xa = ((((xa + 180) % 360) + 360) % 360) - 180;
@@ -1165,17 +1288,18 @@ function render(time) {
 	//messy iterative instanced rendering code
 
 	//iterate across different objects
-	for(i of Object.keys(objs).reverse()) {
+	for(i in parts) {
 		gl.bindVertexArray(vao[i]);
 
 		//iterate across object instances
-		for(ii of Object.keys(objs[i]).reverse()) {
-			var obj=objs[i][ii];
+		for(ii in parts[i]) {
+			var part=parts[i][ii];
+			if (part==undefined) continue;
 			//obj.step();
-			matDat.set(obj.mat, ii*16);
-			shpDat.set(obj.shp, ii*9);
-			colDat.set(obj.col, ii*3);
-			twsDat.set(obj.tws, ii);
+			matDat.set(part.mat, ii*16);
+			shpDat.set(part.shp, ii*9);
+			colDat.set(part.col, ii*3);
+			twsDat.set(part.tws, ii);
 		};
 		gl.bindBuffer(gl.ARRAY_BUFFER, mb);
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, matDat);
@@ -1189,7 +1313,7 @@ function render(time) {
 		gl.bindBuffer(gl.ARRAY_BUFFER, twb);
 		gl.bufferSubData(gl.ARRAY_BUFFER, 0, twsDat);
 
-		gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_INT, 0, objs[0].length);
+		gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_INT, 0, parts[0].length);
 	}
 	//gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_SHORT, 0, 1);
 	requestAnimationFrame(render);
