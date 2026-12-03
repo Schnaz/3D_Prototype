@@ -205,6 +205,7 @@ function createProj(fovy, aspect, near, far) {
 
 //sfx
 const sndBwup = new Audio('bwup.mp3');
+const sndKaput = new Audio('kaput.mp3');
 const sndBaum = new Audio('bawm.mp3');
 const sndVvv = new Audio('vvv.mp3');
 const sndFloof = new Audio('floof.mp3');
@@ -836,7 +837,7 @@ class Player {
 		if (k1) {alert(`${this.x} ${this.y} ${this.z}`); k1=0;}
 		if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),tileSelect.value); room.materialize(); k2=false;}
 		if (k3) {new Member(rotMat(this.x, this.y-0.5, this.z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0])); k3=0;}
-		if (k4) {this.raycast(); k4=0;}
+		if (k4) {this.raycast(); k4=0; sndKaput.currentTime=0; sndKaput.play();}
 		if (xk&&!this.atk_cool) {new Bullet(this.x, this.y-0.75, this.z, xa, ya, 0.25, 240, 0, true); this.atk_cool=15;}
 		this.speed = -Math.hypot(this.vx,this.vz)*10;
 
