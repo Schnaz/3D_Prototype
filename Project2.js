@@ -553,7 +553,7 @@ class Room {
 			gl.enableVertexAttribArray(norLoc2);
 			gl.vertexAttribPointer(norLoc2, 3, gl.FLOAT, false, 8 * FLOAT_SIZE, 3 * FLOAT_SIZE);
 			gl.enableVertexAttribArray(texLoc2);
-			gl.vertexAttribPointer(texLoc2, 3, gl.FLOAT, false, 8 * FLOAT_SIZE, 6 * FLOAT_SIZE);
+			gl.vertexAttribPointer(texLoc2, 2, gl.FLOAT, false, 8 * FLOAT_SIZE, 6 * FLOAT_SIZE);
 
 			gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibb);
 			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, room.elems, gl.DYNAMIC_DRAW);
