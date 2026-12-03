@@ -683,7 +683,6 @@ class Member {
 		//gl.bufferSubData(gl.ARRAY_BUFFER, this.index*4*16, this.mat);
 	}
 	destroy() {
-		alert('shabing');
 		gl.useProgram(program);
 		matDat.set(new Float32Array(16), this.index*16);
 		shpDat.set(new Float32Array(9), this.index*9);
