@@ -316,7 +316,7 @@ const vSourceI = `#version 300 es
 			pos *= warp;
 			norm /= warp;
 			normalize(norm);
-			ang=ang*(shape[0].xy-shape[1].xy);
+			ang*=(shape[0].xy-shape[1].xy);
 			norm.y *= (d)/(shape[2][2]+1.0);
 			normalize(norm);
 			norm.y+=length(ang)/shape[2][2];
@@ -326,7 +326,7 @@ const vSourceI = `#version 300 es
 	if (twist!=0.0&&position.y<shape[2][1]) {
 		float mul = 1.0;
 		if (position.y > shape[2][0]) {mul = s;}
-		float tr = -twist*position.y;
+		float tr = -twist*(position.y+shape[2][0]);
 		float ct = cos(tr);
 		float st = sin(tr);
 		pos.xz=vec2(pos.x*ct-pos.z*st,pos.x*st+pos.z*ct);
@@ -645,20 +645,18 @@ class Bullet {
 	}
 }
 class Member {
-	constructor(mat = createMat(0,0,0,1,1,1,0,0), shp = new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0]), col = new Float32Array([1, 1, 1]), child=[], type=0) {
+	constructor(mat = createMat(0,0,0,1,1,1,0,0), shp = new Float32Array([1, 1, 1, 1, 1, 1, 0, 0, 0]), col = new Float32Array([1, 1, 1]), child=[]) {
 		this.parent=0;
-		this.stip=0;
 		this.mat=mat;
 		this.base=new Float32Array(mat);
 		this.x=mat[12];
 		this.y=mat[13];
 		this.z=mat[14];
-		this.shp=shp; // Not used
+		this.shp=shp;
 		this.col=col;
 		this.tws=new Float32Array([0.0]);
 		this.child=child;
 		for(const ci in child) child[ci].parent=this;
-		this.type=type;
 		let count=0;
 		for (var mi of parts[0]) {
 			if (mi==undefined) {this.index=count; parts[0][count]=this; break;}
@@ -690,6 +688,7 @@ class Member {
 		colDat.set(new Float32Array(3), this.index*3);
 		twsDat.set(new Float32Array(1), this.index);
 		parts[0][this.index]=undefined;
+		if (this.parent) {this.parent.child.splice(this.parent.child.indexOf(this),1)}
 		for (const ch of this.child) {ch.destroy()}
 	}
 }
@@ -740,7 +739,7 @@ class Player {
 				this.lrleg = new Member(matTrans(0,0.25,0), new Float32Array([0.05, 0.05, 0.05, 0.03, 0.04, 0.04, -0.2, 0.2, 0.25]), white, [this.rfoot]);
 			this.urleg = new Member(matTrans(0.06,0.2,0), new Float32Array([0.05, 0.05, 0.05, 0.08, 0.08, 0.08, -0.2, 0.2, 0.25]), dkgry, [this.lrleg]);
 			
-		this.body = new Member(createMat(x,y-0.73,z,1,1,1,0,0), new Float32Array([0.10, 0.05, 0.05, 0.15, 0.05, 0.10, -0.4, 0.2, 0.2]), graey, [this.ulleg, this.urleg, this.chest]);
+		this.body = new Member(createMat(x,y-0.73,z,1,1,1,0,0), new Float32Array([0.10, 0.05, 0.05, 0.15, 0.05, 0.10, -0.4, 0.4, 0.2]), graey, [this.ulleg, this.urleg, this.chest]);
 	}
 	step() {
 		//let mx=1;
@@ -792,7 +791,7 @@ class Player {
 		let tws = angDiff(this.ya+180*this.flip,-xa)*Math.PI/180
 		angle.value=`${180*tws/Math.PI} | ${this.ya} | ${xa}`;
 		if (Math.abs(tws)>Math.PI/2) this.flip=!this.flip;
-		this.body.tws[0]=tws * 3.0;
+		this.body.tws[0]=tws;
 		this.body.shp[5]=0.1+Math.abs(tws/100);
 
 		//this.hair.base=matRotx(this.hair.x,this.hair.y,this.hair.z,sp*rot5*2+Math.min(this.speed-this.vy*5,0.5)*30-60);
@@ -834,10 +833,9 @@ class Player {
 		this.llarm.base=matRotx(this.llarm.x,this.llarm.y,this.llarm.z,sp*(45-rot1*2/3));
 		//this.lrarm.rot=speed*(45+rot1*2/3);
 		//this.llarm.rot=speed*(45-rot1*2/3);
-		
-		//if (k1) {alert(`${this.x} ${this.y} ${this.z}`); k1=0;}
-		//if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),tileSelect.value); room.materialize(); k2=false;}
-		//if (k3) {new Member(rotMat(this.x, this.y-0.5, this.z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0])); k3=0;}
+		if (k1) {alert(`${this.x} ${this.y} ${this.z}`); k1=0;}
+		if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),tileSelect.value); room.materialize(); k2=false;}
+		if (k3) {new Member(rotMat(this.x, this.y-0.5, this.z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0])); k3=0;}
 		if (k4) {this.raycast(); k4=0; sndKaput.currentTime=0; sndKaput.play();}
 		if (xk&&!this.atk_cool) {new Bullet(this.x, this.y-0.75, this.z, xa, ya, 0.25, 240, 0, true); this.atk_cool=15;}
 		this.speed = -Math.hypot(this.vx,this.vz)*10;
@@ -1245,77 +1243,89 @@ var m1a = 0;
 var m2a = 0;
 //Rendering function
 
+let start = performance.now();
+let Fps = 0;
+let rcount = 0;
+let lim = 1;
 function render(time) {
-	for(let obj of objs) {obj.step();}
-	for(let obj of removallist) {obj.destroy();}
-	removallist=[];
-	gamepad();
-	xa+=ax;
-	xa = ((((xa + 180) % 360) + 360) % 360) - 180;
-	ya-=ay;
-	ya=clamp(ya, -89, 89);
+	const dtime = time - start;
+	start = time;
+	lim = Math.round(1000/(dtime*60));
+	fps.value= [rcount];
+	if (!(rcount%lim)) {
 
-	//memb.mat=createMat(0, 0, 0, 1, 1, 1, m1a, 0);
-	//memb.child[0].base=createMat(0, 1, 0, 1, 1, 1, m2a, 0);
-	player.body.mult();
-	let x = player.head.mat[12];
-	let y = player.head.mat[13];
-	let z = player.head.mat[14];
-	let view = createView(scroll*Math.dsin(xa)*Math.dcos(ya)+x, scroll*Math.dsin(ya)+y, scroll*Math.dcos(xa)*Math.dcos(ya)+z, x, y, z, 0, -1, 0);
-	let proj = createProj(Math.PI/2.0, 1.0, 0.01, 100.0)
-	gl.uniformMatrix4fv(viewLoc, false, view);
-	gl.uniformMatrix4fv(projLoc, false, proj);
-	//gl.uniformMatrix4fv(rotxLoc, false, matRotx(ya));
-	//gl.uniformMatrix4fv(rotyLoc, false, matRoty(za));
-	//gl.uniformMatrix4fv(transLoc, false, matTrans(xx,yy,zz));
-	//gl.uniformMatrix4fv(scaleLoc, false, matScale(xs,ys,zs));
+		for(let obj of objs) {obj.step();}
+		for(let obj of removallist) {obj.destroy();}
+		removallist=[];
+		gamepad();
+		xa+=ax;
+		xa = ((((xa + 180) % 360) + 360) % 360) - 180;
+		ya-=ay;
+		ya=clamp(ya, -89, 89);
 
-	gl.clearColor(0.0, 0.0, 0.0, 1.0);
-	gl.clear(gl.COLOR_BUFFER_BIT);
-	time *= 0.001; // seconds
- 
-	// Convert clip space to pixels
-	gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
+		//memb.mat=createMat(0, 0, 0, 1, 1, 1, m1a, 0);
+		//memb.child[0].base=createMat(0, 1, 0, 1, 1, 1, m2a, 0);
+		player.body.mult();
+		let x = player.head.mat[12];
+		let y = player.head.mat[13];
+		let z = player.head.mat[14];
+		let view = createView(scroll*Math.dsin(xa)*Math.dcos(ya)+x, scroll*Math.dsin(ya)+y, scroll*Math.dcos(xa)*Math.dcos(ya)+z, x, y, z, 0, -1, 0);
+		let proj = createProj(Math.PI/2.0, 1.0, 0.01, 100.0)
+		gl.uniformMatrix4fv(viewLoc, false, view);
+		gl.uniformMatrix4fv(projLoc, false, proj);
+		//gl.uniformMatrix4fv(rotxLoc, false, matRotx(ya));
+		//gl.uniformMatrix4fv(rotyLoc, false, matRoty(za));
+		//gl.uniformMatrix4fv(transLoc, false, matTrans(xx,yy,zz));
+		//gl.uniformMatrix4fv(scaleLoc, false, matScale(xs,ys,zs));
 
-	//batch shader
-	gl.bindVertexArray(vaob);
-	gl.useProgram(program2);
-	gl.uniformMatrix4fv(viewLoc2, false, view);
-	gl.uniformMatrix4fv(projLoc2, false, proj);
-	gl.drawElements(gl.TRIANGLES, room.elems.length, gl.UNSIGNED_SHORT, 0)
-
-	gl.useProgram(program);
+		gl.clearColor(0.0, 0.0, 0.0, 1.0);
+		gl.clear(gl.COLOR_BUFFER_BIT);
+		time *= 0.001; // seconds
 	
-	//messy iterative instanced rendering code
+		// Convert clip space to pixels
+		gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
 
-	//iterate across different objects
-	for(i in parts) {
-		gl.bindVertexArray(vao[i]);
+		//batch shader
+		gl.bindVertexArray(vaob);
+		gl.useProgram(program2);
+		gl.uniformMatrix4fv(viewLoc2, false, view);
+		gl.uniformMatrix4fv(projLoc2, false, proj);
+		gl.drawElements(gl.TRIANGLES, room.elems.length, gl.UNSIGNED_SHORT, 0)
 
-		//iterate across object instances
-		for(ii in parts[i]) {
-			var part=parts[i][ii];
-			if (part==undefined) continue;
-			//obj.step();
-			matDat.set(part.mat, ii*16);
-			shpDat.set(part.shp, ii*9);
-			colDat.set(part.col, ii*3);
-			twsDat.set(part.tws, ii);
-		};
-		gl.bindBuffer(gl.ARRAY_BUFFER, mb);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, matDat);
+		gl.useProgram(program);
+		
+		//messy iterative instanced rendering code
 
-		gl.bindBuffer(gl.ARRAY_BUFFER, sb);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, shpDat);
+		//iterate across different objects
+		for(i in parts) {
+			gl.bindVertexArray(vao[i]);
 
-		gl.bindBuffer(gl.ARRAY_BUFFER, cb);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, colDat);
+			//iterate across object instances
+			for(ii in parts[i]) {
+				var part=parts[i][ii];
+				if (part==undefined) continue;
+				//obj.step();
+				matDat.set(part.mat, ii*16);
+				shpDat.set(part.shp, ii*9);
+				colDat.set(part.col, ii*3);
+				twsDat.set(part.tws, ii);
+			};
+			gl.bindBuffer(gl.ARRAY_BUFFER, mb);
+			gl.bufferSubData(gl.ARRAY_BUFFER, 0, matDat);
 
-		gl.bindBuffer(gl.ARRAY_BUFFER, twb);
-		gl.bufferSubData(gl.ARRAY_BUFFER, 0, twsDat);
+			gl.bindBuffer(gl.ARRAY_BUFFER, sb);
+			gl.bufferSubData(gl.ARRAY_BUFFER, 0, shpDat);
 
-		gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_INT, 0, parts[0].length);
+			gl.bindBuffer(gl.ARRAY_BUFFER, cb);
+			gl.bufferSubData(gl.ARRAY_BUFFER, 0, colDat);
+
+			gl.bindBuffer(gl.ARRAY_BUFFER, twb);
+			gl.bufferSubData(gl.ARRAY_BUFFER, 0, twsDat);
+
+			gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_INT, 0, parts[0].length);
+		}
 	}
+	if (lim!=NaN) rcount=(rcount+1) % 360;
 	//gl.drawElementsInstanced(gl.TRIANGLES, indexs[0].length, gl.UNSIGNED_SHORT, 0, 1);
 	requestAnimationFrame(render);
 }
