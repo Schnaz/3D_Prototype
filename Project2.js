@@ -1244,7 +1244,6 @@ var m2a = 0;
 //Rendering function
 
 let start = performance.now();
-const fps = document.getElementById("fps");
 let rcount = 0;
 let lim = 1;
 function render(time) {
