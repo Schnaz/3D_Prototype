@@ -1244,14 +1244,14 @@ var m2a = 0;
 //Rendering function
 
 let start = performance.now();
-let Fps = 0;
+const fps = document.getElementById("fps");
 let rcount = 0;
 let lim = 1;
 function render(time) {
 	const dtime = time - start;
 	start = time;
 	lim = Math.round(1000/(dtime*60));
-	fps.value= [rcount];
+	fps.value= [1000/dtime];
 	if (!(rcount%lim)) {
 
 		for(let obj of objs) {obj.step();}
