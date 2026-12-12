@@ -16,10 +16,12 @@
 <label for="tileSlider">Tile Picker:</label>
 <input type="range" id="tileSlider" min="0" max="15" step="1" value="0" oninput="tileSelect.value=this.value">
 <output id="tileSelect" for="tileSlider">0</output> <br>
+<!--
 <input type="number" id="xin" min="1" max="15" step="0.1" value="1" required>
 <input type="number" id="yin" min="1" max="15" step="0.1" value="1" required>
 <input type="number" id="zin" min="1" max="15" step="0.1" value="1" required>
 <button>fill</button><br>
+-->
 <button onclick="room.save(savefilename.value + '.txt'); alert(savefilename.value + '.txt' + ' saved?');">save</button> 
 <input id="savefilename"> 
 <button onclick="let arr = room.load(savefilename.value + '.txt').then(result => {console.log(`${result[0]} _ ${result[1]} _ ${result[2]} _ ${result[3]} _ `);});">load</button><br>
@@ -27,7 +29,7 @@
 <div  style="background-color: lightslategray;">
 Use a Controller or WASD + Arrow Keys + Space <br>
 
-<output id="angle"> 60 </output> <br>
+<output id="roomData"> 60 </output> <br>
 <output id="vector"> 60 </output> <br>
 FPS: <output id="fps"> 60 </output>
 </div>

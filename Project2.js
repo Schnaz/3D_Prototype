@@ -1,41 +1,8 @@
 //Adam Hume - Project #2
 /*
-This no longer resembles the guide I followed "https://webgl2fundamentals.org/webgl/lessons/webgl-instanced-drawing.html"
-I am still referencing it here as it is still technically built off the information I had learned from it
-
-This uses no external libraries.
+This project uses the Icomesh library for one of its functions (for the Icosphere function below)
 */
-// Gamepad
-function gamepad() {
-	// Grab the first connected gamepad
-	const gp = navigator.getGamepads()[0];
 
-	if (gp) {
-		// axes[0] & axes[1] are Left Stick X & Y (-1.0 to 1.0)
-		// axes[2] & axes[3] are Right Stick X & Y (-1.0 to 1.0)
-		mx = gp.axes[0];
-		my = gp.axes[1];
-		if (Math.abs(mx)<0.01) mx=0;
-		if (Math.abs(my)<0.01) my=0;
-		ax = gp.axes[2]*2;
-		ay = gp.axes[3]*2;
-			`Controller: ${gp.id}\n` +
-			`Left Stick:  X = ${gp.axes[0].toFixed(2)}, Y = ${gp.axes[1].toFixed(2)}\n` +
-			`Right Stick: X = ${gp.axes[2].toFixed(2)}, Y = ${gp.axes[3].toFixed(2)}`;
-		jp = gp.buttons[0].value;
-		let oldbk = bk;
-		bk = gp.buttons[1].value;
-		yk = gp.buttons[2].value;
-		xk = gp.buttons[3].value;
-		if (bk&&!oldbk) {k4=true;}
-		let oldshlb = shlb;
-		let oldshrb = shrb;
-		shlb = gp.buttons[4].value;
-		shrb = gp.buttons[5].value;
-		if (shlb&&!oldshlb&&tileSelect.value>0) {tileSelect.value-=1; tileSlider.value=tileSelect.value}
-		if (shrb&&!oldshrb&&tileSelect.value<15) {tileSelect.value=1+Number(tileSelect.value); tileSlider.value=tileSelect.value}
-	}
-}
 // Degree Sine/Cosine functions (not used in this project)
 Math.dsin = function(degrees) {
     return Math.sin(degrees * Math.PI / 180);
@@ -43,11 +10,7 @@ Math.dsin = function(degrees) {
 Math.dcos = function(degrees) {
     return Math.cos(degrees * Math.PI / 180);
 };
-// modulo function
-function mod(num, mod) {
-	return ((num % mod) + mod) % mod;
 // clamp function
-}
 function clamp(val, min, max) { 
 	return Math.min(Math.max(val, min), max);
 }
@@ -60,16 +23,17 @@ function checkdist(x1, y1, x2, y2, dist) {
 function getangle(x1, y1, x2, y2) {
 	return (Math.atan2(x1-x2,y1-y2));
 }
+// get difference between two angles
 function angDiff(a1, a2) {
-  let diff = (a2 - a1 + 180) % 360 - 180;
-  return diff < -180 ? diff + 360 : diff;
+	let diff = (a2 - a1 + 180) % 360 - 180;
+	return diff < -180 ? diff + 360 : diff;
 }
-
-// Obtains normal (used for projection matrix) (not used in this lab)
+// Obtains normal (used for projection matrix)
 function getnormal(xw, yw, zw) {
 	let l = Math.hypot(xw, yw, zw);
 	return [xw /= l, yw /= l, zw /= l];
 }
+// Perform 4 x 4 matrix multiplication
 function mult4(mat1, mat2) {
 	let mult = new Float32Array(16);
 	for (let xi = 0; xi<4; xi++) {
@@ -90,15 +54,6 @@ function matTrans(x,y,z) {
 		x, y, z, 1
 	])
 }
-// Obtains scale matrix
-function matScale(sx,sy,sz) {
-	return new Float32Array([
-		sx, 0, 0, 0,
-		0, sy, 0, 0,
-		0, 0, sz, 0,
-		0, 0, 0, 1
-	])
-}
 // Obtains x rotation matrix
 function matRotx(x,y,z,ang) {
 	const c = Math.dcos(ang);
@@ -110,29 +65,7 @@ function matRotx(x,y,z,ang) {
 		x, y, z, 1
 	])
 }
-// Obtains y rotation matrix
-function matRoty(ang) {
-	const c = Math.dcos(ang);
-	const s = Math.dsin(ang);
-	return new Float32Array([
-		c, 0, s, 0,
-		0, 1, 0, 0,
-		-s, 0, c, 0,
-		0, 0, 0, 1
-	])
-}
-// Obtains z rotation matrix
-function matRotz(ang) {
-	const c = Math.dcos(ang);
-	const s = Math.dsin(ang);
-	return new Float32Array([
-		c, -s, 0, 0,
-		s, c, 0, 0,
-		0, 0, 1, 0,
-		0, 0, 0, 1
-	])
-}
-// function for creating matrices from scratch (Left over from proj 1) (Not used in this lab)
+// function for creating matrices with scale, y axis rotation, and translation
 function createMat(x, y, z, sx, sy, sz, angle) {
 	const c = Math.cos(angle);
 	const s = Math.sin(angle);
@@ -142,6 +75,7 @@ function createMat(x, y, z, sx, sy, sz, angle) {
 		 0,			0,			1 * sz,		0,
 		 x,			y,			z,			1
 ]);}
+// function for rotation using various orders of operations
 function rotMat(x, y, z, ax = 0, ay = 0, az = 0, ord = 'yxz') {
 	const cx = Math.dcos(ax), sx = Math.dsin(ax);
 	const cy = Math.dcos(ay), sy = Math.dsin(ay);
@@ -157,7 +91,6 @@ function rotMat(x, y, z, ax = 0, ay = 0, az = 0, ord = 'yxz') {
 		-cz*sy,		cy*sx + cx*sy*sz,		cx*cy - sx*sy*sz,	0,
 		 x,			y,						z,					1
 		]);
-		break;
 		case 'yxz':
 		return new Float32Array([
 		 cy*cz + sy*sx*sz,		sy*sx*cz - cy*sz, 	 sy*cx,		0,
@@ -165,7 +98,6 @@ function rotMat(x, y, z, ax = 0, ay = 0, az = 0, ord = 'yxz') {
 		 cy*sx*sz - sy*cz,		sy*sz + cy*sx*cz,	 cy*cx,		0,
 		 x,						y,					 z,			1
 		]);
-		break;
 		case 'zxy':
 		return new Float32Array([
 		cy*cz-sx*sy*sz, -cx*sz, sy*cz+sx*cy*sz,	0,
@@ -176,7 +108,7 @@ function rotMat(x, y, z, ax = 0, ay = 0, az = 0, ord = 'yxz') {
 		break;
 	}
 }
-// function for view matrix (not used in this lab)
+// function for view matrix
 function createView(x1, y1, z1, x2, y2, z2, xu, yu, zu) {
 	z = getnormal(x1 - x2, y1 - y2, z1 - z2) // z-axis (forward)
 	x = getnormal(yu*z[2] - zu*z[1], zu*z[0] - xu*z[2], xu*z[1] - yu*z[0]) // up x z-axis
@@ -190,7 +122,7 @@ function createView(x1, y1, z1, x2, y2, z2, xu, yu, zu) {
 		-(x[0]*x1+x[1]*y1+x[2]*z1), -(y[0]*x1+y[1]*y1+y[2]*z1), -(z[0]*x1+z[1]*y1+z[2]*z1), 1
     ]);
 }
-// function for projection matrix (not used in this lab)
+// function for projection matrix
 function createProj(fovy, aspect, near, far) {
 	const f = 1.0 / Math.tan(fovy / 2);
     const ri = 1.0 / (near - far);
@@ -216,10 +148,11 @@ const sndPaff = new Audio('paff.mp3');
 var membi = 0;
 const M_MAX = 128;
 
-//WASD
+//WASD / Left Joystick
 var mx = 0;
 var my = 0;
 
+//Gamepad
 var shlb = 0;
 var shrb = 0;
 var jp = 0;
@@ -227,21 +160,21 @@ var bk = 0;
 var yk = 0;
 var xk = 0;
 
+//Mouse
 var scroll = 4;
 
 //Arrows
 var ax = 0;
 var ay = 0;
 
-var k1 = 0;
+//camera angle
 var xa = 0;
-
-var k2 = 0;
 var ya = 0;
-
-var k3 = 0;
 var za = 0;
 
+var k1 = 0;
+var k2 = 0;
+var k3 = 0;
 var k4 = 0;
 var k5 = 0;
 var k6 = 0;
@@ -297,20 +230,19 @@ const vSourceI = `#version 300 es
 	void main() {
 		vec3 pos = position;
 		vec3 norm = position;
-		float d = shape[2][1]-shape[2][0];
-		float s = (pos.y-shape[2][0])/(d);
-		if (pos.y<=shape[2][0]) {
+		float d = shape[2][1]-shape[2][0]; //midsection before split
+		float s = (pos.y-shape[2][0])/(d); //distance along midsection
+
+		if (pos.y<=shape[2][0]) {//top
 			pos *= shape[0];
 			norm = normalize(norm / shape[0]);
 		}
-		else if (pos.y>shape[2][1]) {
+		else if (pos.y>shape[2][1]) {//bottom
 			pos *= shape[1];
 			norm = normalize(norm / shape[1]);
 			pos.y += shape[2][2];
 		}
-		else {
-			//float d = shape[2][1]-shape[2][0];
-			//float s = (pos.y-shape[2][0])/(d);
+		else {//middle
 			vec2 ang = pos.xy;
 			vec3 warp = (shape[1] * s) + (shape[0] * (1.0-s));
 			pos *= warp;
@@ -323,7 +255,7 @@ const vSourceI = `#version 300 es
 			normalize(norm);
 			pos.y += s * shape[2][2];
 	}
-	if (twist!=0.0&&position.y<shape[2][1]) {
+	if (twist!=0.0&&position.y<shape[2][1]) {//application of twist if it exists
 		float mul = 1.0;
 		if (position.y > shape[2][0]) {mul = s;}
 		float tr = -twist*(position.y+shape[2][0]);
@@ -334,6 +266,7 @@ const vSourceI = `#version 300 es
 	}
     gl_Position = proj * view * matrix * vec4(pos, 1.0);
 
+	//lighting
 	vec3 viewNormal = normalize(mat3(view * matrix) * norm);
 	float dis = length(gl_Position.xyz);
 	float a = max(viewNormal.z, 0.0) * max(1.0-(dis*dis)/200.0,0.0);;
@@ -359,6 +292,7 @@ const vSourceB = `#version 300 es
 		gl_Position = proj * pos;
 		inColor = vec4((position+5.0)/10.0, 1.0);
 		
+		//lighting
 		vec3 viewNormal = normalize(mat3(view) * norm);
 		float d = length(pos.xyz);
 		float a = max(viewNormal.z, 0.15) * max(1.0-(d*d)/200.0,0.0);
@@ -398,7 +332,7 @@ const vShaderB = createShader(gl, gl.VERTEX_SHADER, vSourceB);
 const fShaderI = createShader(gl, gl.FRAGMENT_SHADER, fSourceI);
 const fShaderB = createShader(gl, gl.FRAGMENT_SHADER, fSourceB);
 
-//building/linking shader program
+//building/linking shader programs
 const program = gl.createProgram();
 gl.attachShader(program, vShaderI);
 gl.attachShader(program, fShaderI);
@@ -409,16 +343,22 @@ gl.attachShader(program2, vShaderB);
 gl.attachShader(program2, fShaderB);
 gl.linkProgram(program2);
 
-parts=[new Array(M_MAX)]; //call length to get the number of objects to draw for an instance
-// separate list (and shader) for each instance type. [member, particle, brick]
+parts=[new Array(M_MAX)]; 
+//call length to get the number of objects to draw for an instance
+//separate list (and shader) for each instance type. [member, particle, brick]
+//currently instances only exist for members
 
+//class for the room that generates around the player
 class Room {
 	constructor(xw, yw, zw, links = [0, 0, 0, 0, 0, 0]) {
+		//room widths
 		this.xw=xw;
 		this.yw=yw;
 		this.zw=zw;
-		this.data = new Uint8Array(xw * yw * zw);
-		this.roomlist=links
+		this.data = new Uint8Array(xw * yw * zw); // data array for room's cubic grid
+		this.roomlist=links; // destination room files to load when exiting room [-x, x, -y, y, -z, z]
+
+		//generates a simple room in case room file does not load
 		for(let xi=0; xi<xw; xi++) {
 			for(let yi=0; yi<xw; yi++) {
 				for(let zi=0; zi<xw; zi++) {
@@ -428,21 +368,18 @@ class Room {
 				}
 			}
 		}
-		this.addBlock(7,14,7,4);
-		this.addBlock(8,14,7,4);
-		this.addBlock(8,14,8,4);
-		this.addBlock(7,14,8,4);
-		this.addBlock(7,13,7,4);
-		this.addBlock(8,13,7,4);
-		this.addBlock(8,13,8,4);
-		this.addBlock(7,13,8,4);
-		this.verts=new Float32Array(xw*yw*zw*8*4);
-		this.elems=new Uint16Array(xw*yw*zw*6);
-		this.count=0;
+
+		this.verts=new Float32Array(xw*yw*zw*8*4);//holds room vertices
+		this.elems=new Uint16Array(xw*yw*zw*6);//holds room elems
+		this.count=0;//ties together current room vertices/elem
+
+		//generate the room but generate the vertex buffer later 
 		this.materialize(1);
-		this.load('r111.txt');
+		this.load('r111.txt'); //loads room [1, 1, 1]
 	}
-	setVerts(x, y, z, nx, ny, nz, tx, ty, vi) {
+
+	//private method to help with vertex mapping
+	#setVerts(x, y, z, nx, ny, nz, tx, ty, vi) {
 		let w=0.002;
 		if (nx) {
 			this.verts.set([
@@ -469,9 +406,13 @@ class Room {
 			], vi*8);
 		}
 	}
+
+	//adds an index to rooms' data
 	addBlock (x,y,z,i) {
 		this.data[x+y*this.xw+z*this.xw*this.yw] = i;
 	}
+
+	//makes changes to the room visible by reseting the vertex buffer
 	materialize(skip=0) {
 		this.verts.fill(0);
 		this.elems.fill(0);
@@ -488,7 +429,7 @@ class Room {
 						let ypos = yi-(this.yw/2);
 						let zpos = zi-(this.zw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,-1,0,0,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,-1,0,0,tx,ty,vi);
 						this.elems.set([vi+1,vi,vi+2,vi+2,vi+3,vi+1],ii*6);
 						ii++;
 					}
@@ -497,7 +438,7 @@ class Room {
 						let xpos = xi-(this.xw/2);
 						let zpos = zi-(this.zw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,0,-1,0,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,0,-1,0,tx,ty,vi);
 						this.elems.set([vi,vi+1,vi+3,vi+3,vi+2,vi],ii*6);
 						ii++;
 					}
@@ -506,7 +447,7 @@ class Room {
 						let xpos = xi-(this.xw/2);
 						let ypos = yi-(this.yw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,0,0,-1,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,0,0,-1,tx,ty,vi);
 						this.elems.set([vi+1,vi,vi+2,vi+2,vi+3,vi+1],ii*6);
 						ii++;
 					}
@@ -516,7 +457,7 @@ class Room {
 						let ypos = yi-(this.yw/2);
 						let zpos = zi-(this.zw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,1,0,0,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,1,0,0,tx,ty,vi);
 						this.elems.set([vi,vi+1,vi+3,vi+3,vi+2,vi],ii*6);
 						ii++;
 					}
@@ -525,7 +466,7 @@ class Room {
 						let xpos = xi-(this.xw/2);
 						let zpos = zi-(this.zw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,0,1,0,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,0,1,0,tx,ty,vi);
 						this.elems.set([vi+1,vi,vi+2,vi+2,vi+3,vi+1],ii*6);
 						ii++
 					}
@@ -534,7 +475,7 @@ class Room {
 						let xpos = xi-(this.xw/2);
 						let ypos = yi-(this.yw/2);
 						let vi = ii*4;
-						this.setVerts(xpos,ypos,zpos,0,0,1,tx,ty,vi);
+						this.#setVerts(xpos,ypos,zpos,0,0,1,tx,ty,vi);
 						this.elems.set([vi,vi+1,vi+3,vi+3,vi+2,vi],ii*6);
 						ii++;
 					}
@@ -560,6 +501,8 @@ class Room {
 			gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, room.elems, gl.DYNAMIC_DRAW);
 		}
 	}
+
+	//saves room data to file, object & adjacent room data must be manually filled in
 	save(filename) {
 		alert('saving ' + filename);
 		let entposlist=0;
@@ -582,6 +525,8 @@ class Room {
 		a.click();
 		URL.revokeObjectURL(url);
 	}
+
+	//loads room from same directory.
 	async load(filename) {
 		try {
 
@@ -611,21 +556,37 @@ class Room {
 
 				}
 			}
+			roomData.value=`${filename} | [xw : ${arr[0]}, yw : ${arr[1]}, zw : ${arr[2]}] | [${arr[5]}]`;
 			return arr;
 		}	 
 		catch (err) {alert('no file found:' + err);}
 	}
 }
+
+//the class for the bullet the protagonist can shoot
 class Bullet {
 	constructor(x, y, z, yaw, pitch, spd, life = 60, grav = 0, fri = false) {
 		sndVvv.currentTime = 0;
 		sndVvv.play();
+
+		//set coordinates
 		this.x = x; this.y=y; this.z=z;
+
+		//set angle
 		this.yaw=yaw; this.pitch=pitch;
+
+		//set other attributes
 		this.spd=spd; this.life=life; this.grav=grav;
+
+		//does the projectile effect the protagonist
 		this.fri = fri;
+
+		//generate visuals
 		this.memb = new Member(rotMat(this.x, this.y, this.z, 90+pitch, -yaw, 0, 'zxy'), new Float32Array([0.05, 0.05, 0.05, 0.1, 0.1, 0.1, -0.2, -0.2, 0.5]), new Float32Array([1.0,0.0,0.0]));
+		
+		//get self index
 		this.index=objs.length;
+		
 		objs.push(this);
 	}
 	step() {
@@ -789,13 +750,12 @@ class Player {
 			}
 
 		let tws = angDiff(this.ya+180*this.flip,-xa)*Math.PI/180
-		angle.value=`${180*tws/Math.PI} | ${this.ya} | ${xa}`;
 		if (Math.abs(tws)>Math.PI/2) this.flip=!this.flip;
 		this.body.tws[0]=tws;
 		this.body.shp[5]=0.1+Math.abs(tws/100);
 
 		//this.hair.base=matRotx(this.hair.x,this.hair.y,this.hair.z,sp*rot5*2+Math.min(this.speed-this.vy*5,0.5)*30-60);
-		this.hair.base=rotMat(this.hair.x,this.hair.y,this.hair.z,sp*rot5*2+Math.min(this.speed-this.vy*5,0.5)*30-60,0,0,'zxy');
+		this.hair.base=rotMat(this.hair.x,this.hair.y,this.hair.z,sp*rot5*2+Math.min(this.speed*Math.dcos(-this.ya-xa)-this.vy*5,0.25)*30-60,0,0,'zxy');
 		if (this.lastvm<0.01) this.lastvm=0;
 
 		this.lastvm = (this.speed+5*this.lastvm)/6;
@@ -833,11 +793,8 @@ class Player {
 		this.llarm.base=matRotx(this.llarm.x,this.llarm.y,this.llarm.z,sp*(45-rot1*2/3));
 		//this.lrarm.rot=speed*(45+rot1*2/3);
 		//this.llarm.rot=speed*(45-rot1*2/3);
-		if (k1) {alert(`${this.x} ${this.y} ${this.z}`); k1=0;}
-		if (k2) {room.addBlock(Math.trunc(this.x+room.xw/2),Math.trunc(this.y+room.yw/2-0.5)+1,Math.trunc(this.z+room.zw/2),tileSelect.value); room.materialize(); k2=false;}
-		if (k3) {new Member(rotMat(this.x, this.y-0.5, this.z, 90+ya, -xa, 0, 'zxy'), new Float32Array([0.2, 0.2, 0.2, 0.1, 0.1, 0.1, 0.2, 0.2, 0.5]), new Float32Array([1.0,0.0,0.0])); k3=0;}
 		if (k4) {this.raycast(); k4=0; sndKaput.currentTime=0; sndKaput.play();}
-		if (xk&&!this.atk_cool) {new Bullet(this.x, this.y-0.75, this.z, xa, ya, 0.25, 240, 0, true); this.atk_cool=15;}
+		if (yk&&!this.atk_cool) {new Bullet(this.x, this.y-0.75, this.z, xa, ya, 0.25, 240, 0, true); this.atk_cool=15;}
 		this.speed = -Math.hypot(this.vx,this.vz)*10;
 
 		if (this.atk_cool) this.atk_cool--;
@@ -928,21 +885,12 @@ class Player {
 			}
 			if (room.data[(dx-1+2*sx)+dy*room.xw+dz*room.xw*room.zw]) {this.vx=0; this.x=dx-room.xw/2+0.25+0.50*sx;}
 			//Check edge (xz)
-			if (zc&&Math.hypot(rdx,rdz)<0.25) {
+			if (zc&&Math.hypot(rdx,rdz)<0.35) {
 				if (room.data[(dx-1+2*sx)+dy*room.xw+(dz-1+2*sz)*room.xw*room.zw]) {this.getTanVel(0.5-fx,0,0.5-fz);}
 			}
 		}
 
 		if (room.data[dx+dy*room.xw+dz*room.xw*room.zw]) {return false;}
-		/*let eyes = [eye1,eye2,eye3,eye4]
-		let xsn = (Math.sign(this.x)>0)*1;
-		let ysn = (Math.sign(this.z)>0)*2;
-		let nx=this.x-eyes[xsn+ysn].x;
-		let ny=this.y-eyes[xsn+ysn].y;
-		let nz=this.z-eyes[xsn+ysn].z;
-		//if (k3) {alert(`${xsn} | ${ysn}`);}
-		if (Math.hypot(nx,ny-0.25,nz)<1.25||Math.hypot(nx,ny-0.75,nz)<1.25) {let norm=getnormal(nx,ny,nz); this.getTanVel(nx,ny,nz); this.vx=norm[0]/5+this.vx; this.vy=norm[1]/5-jp*0.1+this.vy; this.vz=norm[2]/5+this.vz; if (this.canjump) ret=false; sndBwup.play();}
-		*/
 		return ret;
 	}
 	getTanVel(nx,ny,nz) {
@@ -982,7 +930,7 @@ class Eye {
 		let ny=player.y-0.5-this.y;
 		let nz=player.z-this.z;
 		//if (k3) {alert(`${xsn} | ${ysn}`);}
-		if ((Math.hypot(nx,ny+0.25,nz)<1.25||Math.hypot(nx,ny-0.25,nz)<1.25)&&!this.bp_cool) {let norm=getnormal(nx,ny,nz); player.getTanVel(nx,ny,nz); player.vx=norm[0]/5+player.vx; player.vy=norm[1]/5-jp*0.1+player.vy; player.vz=norm[2]/5+player.vz; sndBwup.play(); this.bp_cool=15;};
+		if ((Math.hypot(nx,ny+0.25,nz)<1.25||Math.hypot(nx,ny-0.25,nz)<1.25)&&!this.bp_cool) {let norm=getnormal(nx,ny,nz); player.getTanVel(nx,ny,nz); player.vx+=norm[0]/5; player.vy+=norm[1]/5-jp*0.1; player.vz+=norm[2]/5; sndBwup.play(); this.bp_cool=15;};
 		for (let obj of objs) {
 			if (obj instanceof Bullet && Math.hypot(obj.x-this.x,obj.y-this.y,obj.z-this.z)<1.00 && !this.ow_cool) {
 				this.ow_cool=15; sndBaum.currentTime = 0; sndBaum.play(); removallist.push(obj);
@@ -1239,8 +1187,6 @@ gl.vertexAttribDivisor(twsLoc, 1);
 
 gl.useProgram(program);
 
-var m1a = 0;
-var m2a = 0;
 //Rendering function
 
 let start = performance.now();
@@ -1262,8 +1208,6 @@ function render(time) {
 		ya-=ay;
 		ya=clamp(ya, -89, 89);
 
-		//memb.mat=createMat(0, 0, 0, 1, 1, 1, m1a, 0);
-		//memb.child[0].base=createMat(0, 1, 0, 1, 1, 1, m2a, 0);
 		player.body.mult();
 		let x = player.head.mat[12];
 		let y = player.head.mat[13];
@@ -1334,15 +1278,8 @@ function render(time) {
 document.addEventListener('keydown', (event) => {
 	console.log(`Key pressed: ${event.key} | Code: ${event.code}`);
 	switch(event.key) {
-		case '1': k1=1; break;
-		case '2': k2=1; break;
-		case '3': k3=1; break;
-		case '4': k4=1; break;
-		case '5': k5=1; break;
-		case '6': k6=1; break;
-		case '7': k7=1; break;
-		case '8': k8=1; break;
-		case '9': k9=1; alert(memb.mat); break;
+		case 'E': case 'e':	 yk=1; break;
+		case 'Insert': k4=1; break;
 
 		case 'W': case 'w':		if (my!=-1)	my-=1; break;
 		case 'S': case 's':		if (my!=1) 	my+=1; break;
@@ -1362,15 +1299,8 @@ document.addEventListener('keydown', (event) => {
 document.addEventListener('keyup', (event) => {
 	console.log(`Key released: ${event.key} | Code: ${event.code}`);
 	switch(event.key) {
-		case '1': k1=0; break;
-		case '2': k2=0; break;
-		case '3': k3=0; break;
-		case '4': k4=0; break;
-		case '5': k5=0; break;
-		case '6': k6=0; break;
-		case '7': k7=0; break;
-		case '8': k8=0; break;
-		case '9': k9=0; break;
+		case 'E': case 'e':	 yk=0; break;
+		case 'Insert': k4=0; break;
 
 		case 'W': case 'w':		if (my!=1) 	my+=1; break;
 		case 'S': case 's':		if (my!=-1)	my-=1; break;
@@ -1389,3 +1319,34 @@ document.addEventListener("wheel", (event) => {
 	scroll= Math.max(scroll + event.deltaY*0.001,0.01);
 	//alert(scroll);
 });
+// Gamepad
+function gamepad() {
+	// Grab the first connected gamepad
+	const gp = navigator.getGamepads()[0];
+
+	if (gp) {
+		// axes[0] & axes[1] are Left Stick X & Y (-1.0 to 1.0)
+		// axes[2] & axes[3] are Right Stick X & Y (-1.0 to 1.0)
+		mx = gp.axes[0];
+		my = gp.axes[1];
+		if (Math.abs(mx)<0.01) mx=0;
+		if (Math.abs(my)<0.01) my=0;
+		ax = gp.axes[2]*2;
+		ay = gp.axes[3]*2;
+			`Controller: ${gp.id}\n` +
+			`Left Stick:  X = ${gp.axes[0].toFixed(2)}, Y = ${gp.axes[1].toFixed(2)}\n` +
+			`Right Stick: X = ${gp.axes[2].toFixed(2)}, Y = ${gp.axes[3].toFixed(2)}`;
+		jp = gp.buttons[0].value;
+		let oldbk = bk;
+		bk = gp.buttons[1].value;
+		xk = gp.buttons[2].value;
+		yk = gp.buttons[3].value;
+		if (bk&&!oldbk) {k4=true;}
+		let oldshlb = shlb;
+		let oldshrb = shrb;
+		shlb = gp.buttons[4].value;
+		shrb = gp.buttons[5].value;
+		if (shlb&&!oldshlb&&tileSelect.value>0) {tileSelect.value-=1; tileSlider.value=tileSelect.value}
+		if (shrb&&!oldshrb&&tileSelect.value<15) {tileSelect.value=1+Number(tileSelect.value); tileSlider.value=tileSelect.value}
+	}
+}
